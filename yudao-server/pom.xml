@@ -45,12 +45,12 @@
 <!--            <artifactId>yudao-module-report</artifactId>-->
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
-        <!-- 工作流 -->
-<!--        <dependency>-->
-<!--            <groupId>cn.iocoder.boot</groupId>-->
-<!--            <artifactId>yudao-module-bpm</artifactId>-->
-<!--            <version>${revision}</version>-->
-<!--        </dependency>-->
+        <!-- 工作流（ERP 一期启用，见 docs/M0-assessment.md） -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-module-bpm</artifactId>
+            <version>${revision}</version>
+        </dependency>
         <!-- 支付服务。默认注释，保证编译速度 -->
 <!--        <dependency>-->
 <!--            <groupId>cn.iocoder.boot</groupId>-->
@@ -94,12 +94,12 @@
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
 
-        <!-- ERP 相关模块。默认注释，保证编译速度 -->
-<!--        <dependency>-->
-<!--            <groupId>cn.iocoder.boot</groupId>-->
-<!--            <artifactId>yudao-module-erp</artifactId>-->
-<!--            <version>${revision}</version>-->
-<!--        </dependency>-->
+        <!-- ERP 相关模块。ERP 一期启用 -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-module-erp</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <!-- AI Agent 平台（SpringAI）。默认注释，保证编译速度 -->
 <!--        <dependency>-->
@@ -115,12 +115,12 @@
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
 
-        <!-- MES 制造执行系统相关模块。默认注释，保证编译速度 -->
-<!--        <dependency>-->
-<!--            <groupId>cn.iocoder.boot</groupId>-->
-<!--            <artifactId>yudao-module-mes</artifactId>-->
-<!--            <version>${revision}</version>-->
-<!--        </dependency>-->
+        <!-- MES 制造执行系统相关模块。ERP 一期启用（仅 md/pro/qc 等，见 docs/M0-assessment.md） -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-module-mes</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <!-- WMS 仓库管理模块。默认注释，保证编译速度 -->
 <!--        <dependency>-->
@@ -136,12 +136,19 @@
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
 
-        <!-- FMS 财务管理模块。默认注释，保证编译速度 -->
-<!--        <dependency>-->
-<!--            <groupId>cn.iocoder.boot</groupId>-->
-<!--            <artifactId>yudao-module-fms</artifactId>-->
-<!--            <version>${revision}</version>-->
-<!--        </dependency>-->
+        <!-- FMS 财务管理模块。ERP 一期启用 -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-module-fms</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
+        <!-- 本项目自定义扩展模块（ADR-02）：全部自定义业务代码只写在这里 -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-module-erp-ext</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <!-- PMS 项目管理模块。默认注释，保证编译速度 -->
 <!--        <dependency>-->
