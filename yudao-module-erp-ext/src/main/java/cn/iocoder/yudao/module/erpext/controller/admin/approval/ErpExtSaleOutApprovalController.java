@@ -34,4 +34,13 @@ public class ErpExtSaleOutApprovalController {
         return success(true);
     }
 
+    @PostMapping("/unapprove")
+    @Operation(summary = "反审核销售出库单（上游恢复现存量 + 重新占用销售订单库存）")
+    @Parameter(name = "id", description = "销售出库单编号", required = true, example = "100")
+    @PreAuthorize("@ss.hasPermission('erp-ext:sale-out:approve')")
+    public CommonResult<Boolean> unapprove(@RequestParam("id") Long id) {
+        saleOutApprovalService.unapproveSaleOut(id, getLoginUserId());
+        return success(true);
+    }
+
 }

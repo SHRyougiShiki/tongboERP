@@ -110,5 +110,24 @@ public interface ErrorCodeConstants {
     ErrorCode SALE_OUT_NOT_EXISTS = new ErrorCode(1_070_008_020, "销售出库单不存在");
     ErrorCode SALE_OUT_STATUS_INVALID = new ErrorCode(1_070_008_021, "销售出库单当前状态不允许审核");
     ErrorCode SALE_OUT_SELF_APPROVE_FORBIDDEN = new ErrorCode(1_070_008_022, "不能审核本人创建的单据");
+    ErrorCode SALE_OUT_UNAPPROVE_RECEIPT_EXISTS = new ErrorCode(1_070_008_023, "销售出库单已收款，不能反审核");
+
+    // ========== 销售订单扩展 / 跟踪 / 变更 1-070-009-000 ==========
+    ErrorCode SALE_ORDER_EXT_ORDER_NOT_EXISTS = new ErrorCode(1_070_009_000, "销售订单不存在");
+    ErrorCode SALE_ORDER_EXT_ITEM_NOT_IN_ORDER = new ErrorCode(1_070_009_001, "订单项[{}]不属于该销售订单");
+    ErrorCode SALE_ORDER_EXT_ITEM_DUPLICATE = new ErrorCode(1_070_009_002, "订单项[{}]重复");
+    ErrorCode SALE_ORDER_EXT_WAREHOUSE_NOT_EXISTS = new ErrorCode(1_070_009_003, "仓库[{}]不存在");
+    ErrorCode SALE_ORDER_EXT_BOM_NOT_EXISTS = new ErrorCode(1_070_009_004, "BOM[{}]不存在");
+    ErrorCode SALE_ORDER_EXT_PROJECT_NO_TOO_LONG = new ErrorCode(1_070_009_005, "项目号长度不能超过 64 个字符");
+    ErrorCode SALE_ORDER_EXT_REMARK_TOO_LONG = new ErrorCode(1_070_009_006, "备注长度不能超过 500 个字符");
+    ErrorCode SALE_ORDER_EXT_STATUS_INVALID = new ErrorCode(1_070_009_007, "销售订单当前状态不允许该操作");
+    ErrorCode SALE_ORDER_EXT_REASON_TOO_LONG = new ErrorCode(1_070_009_008, "关闭/取消原因长度不能超过 500 个字符");
+    ErrorCode SALE_ORDER_EXT_CANCEL_HAS_EXECUTION = new ErrorCode(1_070_009_009, "销售订单已有出库或退货记录，不能取消（可关闭未执行部分）");
+    ErrorCode SALE_ORDER_EXT_CHANGE_REASON_REQUIRED = new ErrorCode(1_070_009_010, "变更原因不能为空");
+    ErrorCode SALE_ORDER_EXT_CHANGE_REASON_TOO_LONG = new ErrorCode(1_070_009_011, "变更原因长度不能超过 500 个字符");
+    ErrorCode SALE_ORDER_EXT_CHANGE_ITEM_EMPTY = new ErrorCode(1_070_009_012, "变更后订单明细不能为空");
+    ErrorCode SALE_ORDER_EXT_CHANGE_BELOW_SHIPPED = new ErrorCode(1_070_009_013, "订单项[{}]数量不能低于已出库净数量[{}]");
+    ErrorCode SALE_ORDER_EXT_CHANGE_SHIPPED_ITEM_CHANGED = new ErrorCode(1_070_009_014, "已出库订单项[{}]不能更换产品或删除");
+    ErrorCode SALE_ORDER_EXT_CLOSED_OR_CANCELLED = new ErrorCode(1_070_009_015, "销售订单已关闭或已取消，不能继续操作");
 
 }

@@ -10,14 +10,17 @@ import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOrderService;
 import cn.iocoder.yudao.module.erpext.controller.admin.approval.vo.ErpExtApprovalSubmitRespVO;
 import cn.iocoder.yudao.module.erpext.dal.dataobject.approval.ErpExtApprovalDO;
 import cn.iocoder.yudao.module.erpext.dal.dataobject.product.ErpExtProductDO;
+import cn.iocoder.yudao.module.erpext.dal.dataobject.sale.ErpExtSaleOrderItemExtDO;
 import cn.iocoder.yudao.module.erpext.dal.mysql.approval.ErpExtApprovalMapper;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtApprovalBizTypeEnum;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtApprovalStatusEnum;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtMaterialTypeEnum;
+import cn.iocoder.yudao.module.erpext.enums.ErpExtSaleOrderBizStatusEnum;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtStockReserveBizTypeEnum;
 import cn.iocoder.yudao.module.erpext.service.param.ErpExtApprovalThresholdService;
 import cn.iocoder.yudao.module.erpext.service.common.ErpExtOrderCounterRepairService;
 import cn.iocoder.yudao.module.erpext.service.product.ErpExtProductService;
+import cn.iocoder.yudao.module.erpext.service.sale.ErpExtSaleOrderExtService;
 import cn.iocoder.yudao.module.erpext.service.stock.ErpExtStockReserveService;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +44,7 @@ import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.APPROVAL_P
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.APPROVAL_REJECT_REASON_TOO_LONG;
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.APPROVAL_SALE_ORDER_NOT_EXISTS;
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.APPROVAL_SELF_FORBIDDEN;
+import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.SALE_ORDER_EXT_CLOSED_OR_CANCELLED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -90,6 +94,9 @@ public class ErpExtOrderApprovalServiceImplTest extends BaseDbUnitTest {
     private ErpExtOrderCounterRepairService orderCounterRepairService;
 
     @MockitoBean
+    private ErpExtSaleOrderExtService saleOrderExtService;
+
+    @MockitoBean
     private ErpSaleOrderService saleOrderService;
 
     @MockitoBean
@@ -102,6 +109,9 @@ public class ErpExtOrderApprovalServiceImplTest extends BaseDbUnitTest {
         when(thresholdService.isPurchaseOrderAmountNeedApproval(any())).thenReturn(false);
         when(stockReserveService.reserve(anyLong(), anyLong(), any(), anyLong(), anyLong(), any(), any()))
                 .thenAnswer(invocation -> invocation.getArgument(6));
+        when(saleOrderExtService.getBizStatus(anyLong()))
+                .thenReturn(ErpExtSaleOrderBizStatusEnum.NORMAL.getStatus());
+        when(saleOrderExtService.getItemExtList(anyLong())).thenReturn(Collections.emptyList());
     }
 
     // ========== 销售订单：自动通过 ==========
@@ -173,6 +183,43 @@ public class ErpExtOrderApprovalServiceImplTest extends BaseDbUnitTest {
         assertFalse(resp.getNeedApproval());
         assertEquals(ErpExtApprovalStatusEnum.APPROVED.getStatus(), resp.getStatus());
         verify(saleOrderService).updateSaleOrderStatus(ORDER_ID, ErpAuditStatus.APPROVE.getStatus());
+    }
+
+    @Test
+    public void testSubmitSaleOrder_itemExtWarehouseOverridesDefault() {
+        mockSaleOrder(ORDER_ID, ErpAuditStatus.PROCESS.getStatus(), BigDecimal.TEN, BigDecimal.ZERO);
+        mockSaleOrderItems(ErpSaleOrderItemDO.builder().id(ITEM_ID).productId(PRODUCT_ID)
+                .count(new BigDecimal("4")).build());
+        mockProductExt(PRODUCT_ID, WAREHOUSE_ID, ErpExtMaterialTypeEnum.PURCHASE.getType());
+        when(saleOrderExtService.getItemExtList(ORDER_ID)).thenReturn(Collections.singletonList(
+                ErpExtSaleOrderItemExtDO.builder().id(1L).orderId(ORDER_ID).orderItemId(ITEM_ID)
+                        .warehouseId(9L).isEto(false).build()));
+
+        orderApprovalService.submitSaleOrder(ORDER_ID, SUBMITTER);
+
+        // 订单行扩展仓库 9 优先于物料默认仓库 1
+        verify(stockReserveService).reserve(PRODUCT_ID, 9L,
+                ErpExtStockReserveBizTypeEnum.SALE_ORDER.getType(), ORDER_ID, ITEM_ID, "XSDD001", new BigDecimal("4"));
+    }
+
+    @Test
+    public void testSaleOrder_closedOrCancelledRejected() {
+        mockSaleOrder(ORDER_ID, ErpAuditStatus.PROCESS.getStatus(), BigDecimal.TEN, BigDecimal.ZERO);
+        when(saleOrderExtService.getBizStatus(ORDER_ID))
+                .thenReturn(ErpExtSaleOrderBizStatusEnum.CANCELLED.getStatus());
+        assertServiceException(() -> orderApprovalService.submitSaleOrder(ORDER_ID, SUBMITTER),
+                SALE_ORDER_EXT_CLOSED_OR_CANCELLED);
+
+        // 待审批期间订单被取消：人工审批通过也应被拒绝
+        when(saleOrderExtService.getBizStatus(ORDER_ID))
+                .thenReturn(ErpExtSaleOrderBizStatusEnum.NORMAL.getStatus());
+        when(thresholdService.isSaleOrderAmountNeedApproval(any())).thenReturn(true);
+        orderApprovalService.submitSaleOrder(ORDER_ID, SUBMITTER);
+        when(saleOrderExtService.getBizStatus(ORDER_ID))
+                .thenReturn(ErpExtSaleOrderBizStatusEnum.CLOSED.getStatus());
+        assertServiceException(() -> orderApprovalService.approveSaleOrder(ORDER_ID, APPROVER),
+                SALE_ORDER_EXT_CLOSED_OR_CANCELLED);
+        verify(saleOrderService, never()).updateSaleOrderStatus(anyLong(), any());
     }
 
     // ========== 销售订单：超阈值待审批 ==========

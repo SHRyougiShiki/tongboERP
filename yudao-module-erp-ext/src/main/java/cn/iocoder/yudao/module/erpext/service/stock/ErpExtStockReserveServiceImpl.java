@@ -186,6 +186,15 @@ public class ErpExtStockReserveServiceImpl implements ErpExtStockReserveService 
     }
 
     @Override
+    public List<ErpExtStockReserveDO> getActiveReserveList(Integer bizType, Long bizId) {
+        validateBizType(bizType);
+        if (bizId == null) {
+            return List.of();
+        }
+        return reserveMapper.selectActiveListByBiz(bizType, bizId);
+    }
+
+    @Override
     public BigDecimal getReservedCount(Long productId, Long warehouseId, Integer bizType) {
         if (productId == null || warehouseId == null) {
             return BigDecimal.ZERO;

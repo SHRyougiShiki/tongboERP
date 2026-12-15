@@ -8,3 +8,6 @@ DELETE FROM "erp_ext_routing_step";
 DELETE FROM "erp_ext_stock_reserve";
 DELETE FROM "erp_ext_stock_lock";
 DELETE FROM "erp_ext_approval";
+DELETE FROM "erp_ext_sale_order_ext";
+DELETE FROM "erp_ext_sale_order_item_ext";
+DELETE FROM "erp_ext_sale_order_change";

@@ -9,13 +9,16 @@ import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOrderService;
 import cn.iocoder.yudao.module.erpext.controller.admin.approval.vo.ErpExtApprovalSubmitRespVO;
 import cn.iocoder.yudao.module.erpext.dal.dataobject.approval.ErpExtApprovalDO;
 import cn.iocoder.yudao.module.erpext.dal.dataobject.product.ErpExtProductDO;
+import cn.iocoder.yudao.module.erpext.dal.dataobject.sale.ErpExtSaleOrderItemExtDO;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtApprovalBizTypeEnum;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtApprovalStatusEnum;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtMaterialTypeEnum;
+import cn.iocoder.yudao.module.erpext.enums.ErpExtSaleOrderBizStatusEnum;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtStockReserveBizTypeEnum;
 import cn.iocoder.yudao.module.erpext.service.common.ErpExtOrderCounterRepairService;
 import cn.iocoder.yudao.module.erpext.service.param.ErpExtApprovalThresholdService;
 import cn.iocoder.yudao.module.erpext.service.product.ErpExtProductService;
+import cn.iocoder.yudao.module.erpext.service.sale.ErpExtSaleOrderExtService;
 import cn.iocoder.yudao.module.erpext.service.stock.ErpExtStockReserveService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -23,7 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -33,6 +38,7 @@ import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.APPROVAL_O
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.APPROVAL_PURCHASE_ORDER_NOT_EXISTS;
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.APPROVAL_SALE_ORDER_NOT_EXISTS;
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.APPROVAL_SELF_FORBIDDEN;
+import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.SALE_ORDER_EXT_CLOSED_OR_CANCELLED;
 
 /**
  * 销售/采购订单审批编排 Service 实现类
@@ -55,6 +61,9 @@ public class ErpExtOrderApprovalServiceImpl implements ErpExtOrderApprovalServic
 
     @Resource
     private ErpExtOrderCounterRepairService orderCounterRepairService;
+
+    @Resource
+    private ErpExtSaleOrderExtService saleOrderExtService;
 
     @Resource
     private ErpSaleOrderService saleOrderService;
@@ -101,6 +110,7 @@ public class ErpExtOrderApprovalServiceImpl implements ErpExtOrderApprovalServic
             throw exception(APPROVAL_SELF_FORBIDDEN);
         }
         validateOrderStatusForApprove(saleOrder.getStatus());
+        validateSaleOrderNotClosed(orderId);
         approvalService.markApproved(pending.getId(), approverId);
         approveSaleOrderInternal(saleOrder);
     }
@@ -133,7 +143,14 @@ public class ErpExtOrderApprovalServiceImpl implements ErpExtOrderApprovalServic
         if (!ErpAuditStatus.PROCESS.getStatus().equals(saleOrder.getStatus())) {
             throw exception(APPROVAL_ORDER_STATUS_INVALID);
         }
+        validateSaleOrderNotClosed(orderId);
         return saleOrder;
+    }
+
+    private void validateSaleOrderNotClosed(Long orderId) {
+        if (!ErpExtSaleOrderBizStatusEnum.NORMAL.getStatus().equals(saleOrderExtService.getBizStatus(orderId))) {
+            throw exception(SALE_ORDER_EXT_CLOSED_OR_CANCELLED);
+        }
     }
 
     private ErpSaleOrderDO getSaleOrderOrThrow(Long orderId) {
@@ -156,19 +173,32 @@ public class ErpExtOrderApprovalServiceImpl implements ErpExtOrderApprovalServic
         if (items == null) {
             return;
         }
+        // 订单行扩展指定的发货仓库优先于物料扩展默认仓库（FR-SD-01/FR-INV-10）
+        Map<Long, ErpExtSaleOrderItemExtDO> itemExtMap = new HashMap<>();
+        List<ErpExtSaleOrderItemExtDO> itemExtList = saleOrderExtService.getItemExtList(saleOrder.getId());
+        if (itemExtList != null) {
+            for (ErpExtSaleOrderItemExtDO itemExt : itemExtList) {
+                itemExtMap.put(itemExt.getOrderItemId(), itemExt);
+            }
+        }
         for (ErpSaleOrderItemDO item : items) {
             if (item.getProductId() == null || item.getCount() == null
                     || item.getCount().compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
             ErpExtProductDO ext = productExtService.getProductExt(item.getProductId());
-            if (ext == null || ext.getDefaultWarehouseId() == null) {
+            if (ext != null && ErpExtMaterialTypeEnum.VIRTUAL.getType().equals(ext.getMaterialType())) {
                 continue;
             }
-            if (ErpExtMaterialTypeEnum.VIRTUAL.getType().equals(ext.getMaterialType())) {
+            ErpExtSaleOrderItemExtDO itemExt = itemExtMap.get(item.getId());
+            Long warehouseId = itemExt != null ? itemExt.getWarehouseId() : null;
+            if (warehouseId == null && ext != null) {
+                warehouseId = ext.getDefaultWarehouseId();
+            }
+            if (warehouseId == null) {
                 continue;
             }
-            stockReserveService.reserve(item.getProductId(), ext.getDefaultWarehouseId(),
+            stockReserveService.reserve(item.getProductId(), warehouseId,
                     ErpExtStockReserveBizTypeEnum.SALE_ORDER.getType(),
                     saleOrder.getId(), item.getId(), saleOrder.getNo(), item.getCount());
         }

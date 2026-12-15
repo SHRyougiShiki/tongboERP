@@ -55,6 +55,9 @@ public interface ErpExtStockReserveService {
      */
     BigDecimal getReservedCount(Long productId, Long warehouseId, Integer bizType);
 
+    /** 某单据下全部有效占用记录（只读查询，供订单跟踪/报表使用） */
+    java.util.List<ErpExtStockReserveDO> getActiveReserveList(Integer bizType, Long bizId);
+
     /**
      * 库存可用量明细：现存量、销售占用、生产预留、其他占用、可用量
      */

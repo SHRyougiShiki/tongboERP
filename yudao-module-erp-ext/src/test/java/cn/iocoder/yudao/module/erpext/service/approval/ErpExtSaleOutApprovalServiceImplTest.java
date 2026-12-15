@@ -5,7 +5,10 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOutService;
+import cn.iocoder.yudao.module.erpext.enums.ErpExtSaleOrderBizStatusEnum;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtStockReserveBizTypeEnum;
+import cn.iocoder.yudao.module.erpext.service.common.ErpExtSaleOutRepairService;
+import cn.iocoder.yudao.module.erpext.service.sale.ErpExtSaleOrderExtService;
 import cn.iocoder.yudao.module.erpext.service.stock.ErpExtStockReserveService;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
@@ -21,6 +24,8 @@ import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.APPROVAL_O
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.SALE_OUT_NOT_EXISTS;
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.SALE_OUT_SELF_APPROVE_FORBIDDEN;
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.SALE_OUT_STATUS_INVALID;
+import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.SALE_OUT_UNAPPROVE_RECEIPT_EXISTS;
+import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.SALE_ORDER_EXT_CLOSED_OR_CANCELLED;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
@@ -37,6 +42,7 @@ public class ErpExtSaleOutApprovalServiceImplTest extends BaseDbUnitTest {
     private static final Long OUT_ID = 10L;
     private static final Long CREATOR_ID = 1L;
     private static final Long APPROVER_ID = 2L;
+    private static final Long ORDER_ID = 20L;
 
     @Resource
     private ErpExtSaleOutApprovalService saleOutApprovalService;
@@ -46,6 +52,18 @@ public class ErpExtSaleOutApprovalServiceImplTest extends BaseDbUnitTest {
 
     @MockitoBean
     private ErpExtStockReserveService stockReserveService;
+
+    @MockitoBean
+    private ErpExtSaleOrderExtService saleOrderExtService;
+
+    @MockitoBean
+    private ErpExtSaleOutRepairService saleOutRepairService;
+
+    @org.junit.jupiter.api.BeforeEach
+    public void setUp() {
+        when(saleOrderExtService.getBizStatus(anyLong()))
+                .thenReturn(ErpExtSaleOrderBizStatusEnum.NORMAL.getStatus());
+    }
 
     @Test
     public void testApproveSaleOut_consumeReserveThenApprove() {
@@ -62,6 +80,18 @@ public class ErpExtSaleOutApprovalServiceImplTest extends BaseDbUnitTest {
         verify(stockReserveService).consumeUpTo(ErpExtStockReserveBizTypeEnum.SALE_ORDER.getType(),
                 100L, 1L, new BigDecimal("5"));
         verify(saleOutService).updateSaleOutStatus(OUT_ID, ErpAuditStatus.APPROVE.getStatus());
+    }
+
+    @Test
+    public void testApproveSaleOut_closedOrderRejected() {
+        mockSaleOut("1", ErpAuditStatus.PROCESS.getStatus());
+        when(saleOrderExtService.getBizStatus(ORDER_ID))
+                .thenReturn(ErpExtSaleOrderBizStatusEnum.CLOSED.getStatus());
+
+        assertServiceException(() -> saleOutApprovalService.approveSaleOut(OUT_ID, APPROVER_ID),
+                SALE_ORDER_EXT_CLOSED_OR_CANCELLED);
+        verify(saleOutService, never()).updateSaleOutStatus(anyLong(), any());
+        verifyNoInteractions(stockReserveService);
     }
 
     @Test
@@ -102,10 +132,65 @@ public class ErpExtSaleOutApprovalServiceImplTest extends BaseDbUnitTest {
         verifyNoInteractions(stockReserveService);
     }
 
-    private void mockSaleOut(String creator, Integer status) {
-        ErpSaleOutDO saleOut = ErpSaleOutDO.builder().id(OUT_ID).no("XSCK001").status(status).build();
+    // ========== unapprove ==========
+
+    @Test
+    public void testUnapproveSaleOut_restoreStockAndReserve() {
+        ErpSaleOutDO saleOut = mockSaleOut("1", ErpAuditStatus.APPROVE.getStatus());
+        saleOut.setReceiptPrice(BigDecimal.ZERO);
+        when(saleOutService.getSaleOutItemListByOutId(OUT_ID)).thenReturn(Collections.singletonList(
+                ErpSaleOutItemDO.builder().id(1L).outId(OUT_ID).orderItemId(100L).productId(2L)
+                        .warehouseId(1L).count(new BigDecimal("5")).build()));
+
+        saleOutApprovalService.unapproveSaleOut(OUT_ID, APPROVER_ID);
+
+        // 先修复上游可空收款金额并反审核（恢复现存量 + 反向流水），再按出库明细重新占用
+        verify(saleOutRepairService).repairSaleOutReceiptPrice(OUT_ID);
+        verify(saleOutService).updateSaleOutStatus(OUT_ID, ErpAuditStatus.PROCESS.getStatus());
+        verify(stockReserveService).reserve(2L, 1L, ErpExtStockReserveBizTypeEnum.SALE_ORDER.getType(),
+                ORDER_ID, 100L, "XSDD001", new BigDecimal("5"));
+    }
+
+    @Test
+    public void testUnapproveSaleOut_closedOrderSkipsReserve() {
+        ErpSaleOutDO saleOut = mockSaleOut("1", ErpAuditStatus.APPROVE.getStatus());
+        saleOut.setReceiptPrice(BigDecimal.ZERO);
+        when(saleOrderExtService.getBizStatus(ORDER_ID))
+                .thenReturn(ErpExtSaleOrderBizStatusEnum.CLOSED.getStatus());
+
+        saleOutApprovalService.unapproveSaleOut(OUT_ID, APPROVER_ID);
+
+        verify(saleOutService).updateSaleOutStatus(OUT_ID, ErpAuditStatus.PROCESS.getStatus());
+        verifyNoInteractions(stockReserveService);
+    }
+
+    @Test
+    public void testUnapproveSaleOut_invalidInputs() {
+        assertServiceException(() -> saleOutApprovalService.unapproveSaleOut(OUT_ID, null),
+                APPROVAL_OPERATOR_REQUIRED);
+        assertServiceException(() -> saleOutApprovalService.unapproveSaleOut(OUT_ID, APPROVER_ID),
+                SALE_OUT_NOT_EXISTS);
+
+        // 未审核的出库单不能反审核
+        mockSaleOut("1", ErpAuditStatus.PROCESS.getStatus());
+        assertServiceException(() -> saleOutApprovalService.unapproveSaleOut(OUT_ID, APPROVER_ID),
+                SALE_OUT_STATUS_INVALID);
+
+        // 已收款（已核销）的出库单不能反审核
+        ErpSaleOutDO approved = mockSaleOut("1", ErpAuditStatus.APPROVE.getStatus());
+        approved.setReceiptPrice(BigDecimal.ONE);
+        assertServiceException(() -> saleOutApprovalService.unapproveSaleOut(OUT_ID, APPROVER_ID),
+                SALE_OUT_UNAPPROVE_RECEIPT_EXISTS);
+        verify(saleOutService, never()).updateSaleOutStatus(anyLong(), any());
+        verifyNoInteractions(stockReserveService);
+    }
+
+    private ErpSaleOutDO mockSaleOut(String creator, Integer status) {
+        ErpSaleOutDO saleOut = ErpSaleOutDO.builder().id(OUT_ID).no("XSCK001").status(status)
+                .orderId(ORDER_ID).orderNo("XSDD001").build();
         saleOut.setCreator(creator);
         when(saleOutService.getSaleOut(OUT_ID)).thenReturn(saleOut);
+        return saleOut;
     }
 
 }
