@@ -11,3 +11,7 @@ DELETE FROM "erp_ext_approval";
 DELETE FROM "erp_ext_sale_order_ext";
 DELETE FROM "erp_ext_sale_order_item_ext";
 DELETE FROM "erp_ext_sale_order_change";
+DELETE FROM "erp_ext_ar_bill";
+DELETE FROM "erp_ext_ap_bill";
+DELETE FROM "erp_ext_writeoff_item";
+DELETE FROM "erp_ext_invoice";

@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOutService;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtSaleOrderBizStatusEnum;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtStockReserveBizTypeEnum;
 import cn.iocoder.yudao.module.erpext.service.common.ErpExtSaleOutRepairService;
+import cn.iocoder.yudao.module.erpext.service.finance.ErpExtArBillService;
 import cn.iocoder.yudao.module.erpext.service.sale.ErpExtSaleOrderExtService;
 import cn.iocoder.yudao.module.erpext.service.stock.ErpExtStockReserveService;
 import jakarta.annotation.Resource;
@@ -45,6 +46,9 @@ public class ErpExtSaleOutApprovalServiceImpl implements ErpExtSaleOutApprovalSe
     @Resource
     private ErpExtSaleOutRepairService saleOutRepairService;
 
+    @Resource
+    private ErpExtArBillService arBillService;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void approveSaleOut(Long outId, Long operatorId) {
@@ -82,6 +86,8 @@ public class ErpExtSaleOutApprovalServiceImpl implements ErpExtSaleOutApprovalSe
         }
         // 2. 调用上游审核：扣减现存量并写库存流水（ADR-01：唯一库存账本入口）
         saleOutService.updateSaleOutStatus(outId, ErpAuditStatus.APPROVE.getStatus());
+        // 3. 按收入确认时点生成应收单（OUT 模式生成；INVOICE 模式跳过，改由销项发票触发）
+        arBillService.createBillOnSaleOutApproved(outId);
     }
 
     @Override
@@ -102,12 +108,15 @@ public class ErpExtSaleOutApprovalServiceImpl implements ErpExtSaleOutApprovalSe
             throw exception(SALE_OUT_UNAPPROVE_RECEIPT_EXISTS);
         }
 
-        // 1. 调用上游反审核：恢复现存量并写反向库存流水
+        // 1. 处理应收单：已登记发票或已核销则拒绝；未核销则作废，重新审核后可重新生成
+        arBillService.handleSaleOutUnapprove(outId);
+
+        // 2. 调用上游反审核：恢复现存量并写反向库存流水
         //    上游反审核直接对 receiptPrice 调 compareTo，NULL 会 NPE；先补 0（upstream-patches #2）
         saleOutRepairService.repairSaleOutReceiptPrice(outId);
         saleOutService.updateSaleOutStatus(outId, ErpAuditStatus.PROCESS.getStatus());
 
-        // 2. 所属订单仍正常时，把本次出库数量重新占用（与审核时核销对称）
+        // 3. 所属订单仍正常时，把本次出库数量重新占用（与审核时核销对称）
         Long orderId = saleOut.getOrderId();
         if (orderId == null || !ErpExtSaleOrderBizStatusEnum.NORMAL.getStatus().equals(
                 saleOrderExtService.getBizStatus(orderId))) {

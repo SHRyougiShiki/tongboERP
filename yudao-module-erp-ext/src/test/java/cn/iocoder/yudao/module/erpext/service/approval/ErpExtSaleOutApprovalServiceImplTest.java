@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOutService;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtSaleOrderBizStatusEnum;
 import cn.iocoder.yudao.module.erpext.enums.ErpExtStockReserveBizTypeEnum;
 import cn.iocoder.yudao.module.erpext.service.common.ErpExtSaleOutRepairService;
+import cn.iocoder.yudao.module.erpext.service.finance.ErpExtArBillService;
 import cn.iocoder.yudao.module.erpext.service.sale.ErpExtSaleOrderExtService;
 import cn.iocoder.yudao.module.erpext.service.stock.ErpExtStockReserveService;
 import jakarta.annotation.Resource;
@@ -59,6 +60,9 @@ public class ErpExtSaleOutApprovalServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private ErpExtSaleOutRepairService saleOutRepairService;
 
+    @MockitoBean
+    private ErpExtArBillService arBillService;
+
     @org.junit.jupiter.api.BeforeEach
     public void setUp() {
         when(saleOrderExtService.getBizStatus(anyLong()))
@@ -80,6 +84,7 @@ public class ErpExtSaleOutApprovalServiceImplTest extends BaseDbUnitTest {
         verify(stockReserveService).consumeUpTo(ErpExtStockReserveBizTypeEnum.SALE_ORDER.getType(),
                 100L, 1L, new BigDecimal("5"));
         verify(saleOutService).updateSaleOutStatus(OUT_ID, ErpAuditStatus.APPROVE.getStatus());
+        verify(arBillService).createBillOnSaleOutApproved(OUT_ID);
     }
 
     @Test
@@ -112,6 +117,7 @@ public class ErpExtSaleOutApprovalServiceImplTest extends BaseDbUnitTest {
         saleOutApprovalService.approveSaleOut(OUT_ID, APPROVER_ID);
 
         verify(saleOutService).updateSaleOutStatus(OUT_ID, ErpAuditStatus.APPROVE.getStatus());
+        verify(arBillService).createBillOnSaleOutApproved(OUT_ID);
         verifyNoInteractions(stockReserveService);
     }
 
@@ -144,7 +150,8 @@ public class ErpExtSaleOutApprovalServiceImplTest extends BaseDbUnitTest {
 
         saleOutApprovalService.unapproveSaleOut(OUT_ID, APPROVER_ID);
 
-        // 先修复上游可空收款金额并反审核（恢复现存量 + 反向流水），再按出库明细重新占用
+        // 先作废未核销应收单，再修复上游可空收款金额并反审核（恢复现存量 + 反向流水），随后按出库明细重新占用
+        verify(arBillService).handleSaleOutUnapprove(OUT_ID);
         verify(saleOutRepairService).repairSaleOutReceiptPrice(OUT_ID);
         verify(saleOutService).updateSaleOutStatus(OUT_ID, ErpAuditStatus.PROCESS.getStatus());
         verify(stockReserveService).reserve(2L, 1L, ErpExtStockReserveBizTypeEnum.SALE_ORDER.getType(),
@@ -160,6 +167,7 @@ public class ErpExtSaleOutApprovalServiceImplTest extends BaseDbUnitTest {
 
         saleOutApprovalService.unapproveSaleOut(OUT_ID, APPROVER_ID);
 
+        verify(arBillService).handleSaleOutUnapprove(OUT_ID);
         verify(saleOutService).updateSaleOutStatus(OUT_ID, ErpAuditStatus.PROCESS.getStatus());
         verifyNoInteractions(stockReserveService);
     }
@@ -181,6 +189,7 @@ public class ErpExtSaleOutApprovalServiceImplTest extends BaseDbUnitTest {
         approved.setReceiptPrice(BigDecimal.ONE);
         assertServiceException(() -> saleOutApprovalService.unapproveSaleOut(OUT_ID, APPROVER_ID),
                 SALE_OUT_UNAPPROVE_RECEIPT_EXISTS);
+        verifyNoInteractions(arBillService);
         verify(saleOutService, never()).updateSaleOutStatus(anyLong(), any());
         verifyNoInteractions(stockReserveService);
     }
