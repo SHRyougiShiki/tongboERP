@@ -157,6 +157,35 @@ public class ErpExtStockReserveServiceImpl implements ErpExtStockReserveService 
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public BigDecimal consumeUpTo(Integer bizType, Long bizItemId, Long warehouseId, BigDecimal count) {
+        validateBizType(bizType);
+        if (bizItemId == null || warehouseId == null) {
+            throw exception(STOCK_RESERVE_PARAM_REQUIRED);
+        }
+        validateCount(count);
+        List<ErpExtStockReserveDO> actives = reserveMapper.selectActiveListForUpdate(bizType, bizItemId, warehouseId);
+        if (actives.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        ErpExtStockReserveDO active = actives.get(0);
+        BigDecimal actual = active.getCount().min(count);
+        if (actual.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal remain = active.getCount().subtract(actual);
+        ErpExtStockReserveDO update = new ErpExtStockReserveDO();
+        update.setId(active.getId());
+        update.setCount(remain);
+        if (remain.compareTo(BigDecimal.ZERO) == 0) {
+            update.setStatus(ErpExtStockReserveStatusEnum.CONSUMED.getStatus());
+            update.setReleaseTime(LocalDateTime.now());
+        }
+        reserveMapper.updateById(update);
+        return actual;
+    }
+
+    @Override
     public BigDecimal getReservedCount(Long productId, Long warehouseId, Integer bizType) {
         if (productId == null || warehouseId == null) {
             return BigDecimal.ZERO;

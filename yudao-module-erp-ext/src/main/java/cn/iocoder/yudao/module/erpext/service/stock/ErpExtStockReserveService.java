@@ -39,6 +39,16 @@ public interface ErpExtStockReserveService {
     BigDecimal consume(Integer bizType, Long bizItemId, Long warehouseId, BigDecimal count);
 
     /**
+     * 尽力核销占用：实际核销量 = min(请求数量, 当前有效占用量)，无有效占用时返回 0 且不报错。
+     *
+     * <p>用于销售出库审核：销售订单占用可能因可用量不足只占了一部分，或出库仓库与占用仓库不同，
+     * 核销不足不能阻断正常出库（现存量由上游库存账本的负库存保护兜底）。
+     *
+     * @return 实际核销数量
+     */
+    BigDecimal consumeUpTo(Integer bizType, Long bizItemId, Long warehouseId, BigDecimal count);
+
+    /**
      * 有效占用数量汇总。
      *
      * @param bizType 业务类型；为空时汇总全部类型

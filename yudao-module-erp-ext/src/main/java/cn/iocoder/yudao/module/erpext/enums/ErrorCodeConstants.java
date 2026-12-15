@@ -96,4 +96,19 @@ public interface ErrorCodeConstants {
     ErrorCode IMPORT_DATA_EMPTY = new ErrorCode(1_070_007_000, "导入数据不能为空");
     ErrorCode IMPORT_ROW_LIMIT_EXCEEDED = new ErrorCode(1_070_007_001, "单次导入行数不能超过 {} 行");
 
+    // ========== 单据审批编排 1-070-008-000 ==========
+    ErrorCode APPROVAL_SALE_ORDER_NOT_EXISTS = new ErrorCode(1_070_008_000, "销售订单不存在");
+    ErrorCode APPROVAL_PURCHASE_ORDER_NOT_EXISTS = new ErrorCode(1_070_008_001, "采购订单不存在");
+    ErrorCode APPROVAL_ORDER_STATUS_INVALID = new ErrorCode(1_070_008_002, "单据当前状态不允许提交审批");
+    ErrorCode APPROVAL_PENDING_EXISTS = new ErrorCode(1_070_008_003, "单据已存在待审批记录，请勿重复提交");
+    ErrorCode APPROVAL_NOT_PENDING = new ErrorCode(1_070_008_004, "单据当前没有待审批记录");
+    ErrorCode APPROVAL_SELF_FORBIDDEN = new ErrorCode(1_070_008_005, "提交人不能审批本人提交的单据");
+    ErrorCode APPROVAL_NOT_SUBMITTER = new ErrorCode(1_070_008_006, "只有提交人可以撤回审批");
+    ErrorCode APPROVAL_OPERATOR_REQUIRED = new ErrorCode(1_070_008_007, "操作人不能为空");
+    ErrorCode APPROVAL_REJECT_REASON_TOO_LONG = new ErrorCode(1_070_008_008, "审批意见长度不能超过 500 个字符");
+    ErrorCode APPROVAL_BIZ_TYPE_INVALID = new ErrorCode(1_070_008_009, "审批业务类型不合法");
+    ErrorCode SALE_OUT_NOT_EXISTS = new ErrorCode(1_070_008_020, "销售出库单不存在");
+    ErrorCode SALE_OUT_STATUS_INVALID = new ErrorCode(1_070_008_021, "销售出库单当前状态不允许审核");
+    ErrorCode SALE_OUT_SELF_APPROVE_FORBIDDEN = new ErrorCode(1_070_008_022, "不能审核本人创建的单据");
+
 }

@@ -187,6 +187,36 @@ public class ErpExtStockReserveServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testConsumeUpTo_partialFullAndNoReserve() {
+        mockStock("10");
+        reserveService.reserve(PRODUCT_ID, WAREHOUSE_ID, SALE, 100L, 101L, "SO100", new BigDecimal("4"));
+
+        // 请求 3 ≤ 占用 4 → 实际核销 3，剩余 1 仍为 ACTIVE
+        BigDecimal consumed = reserveService.consumeUpTo(SALE, 101L, WAREHOUSE_ID, new BigDecimal("3"));
+        assertEquals(0, new BigDecimal("3").compareTo(consumed));
+        ErpExtStockReserveDO active = reserveMapper.selectActiveList(SALE, 101L, WAREHOUSE_ID).get(0);
+        assertEquals(ErpExtStockReserveStatusEnum.ACTIVE.getStatus(), active.getStatus());
+        assertEquals(0, BigDecimal.ONE.compareTo(active.getCount()));
+
+        // 请求 5 > 剩余 1 → 只核销 1，记录置为 CONSUMED
+        BigDecimal consumed2 = reserveService.consumeUpTo(SALE, 101L, WAREHOUSE_ID, new BigDecimal("5"));
+        assertEquals(0, BigDecimal.ONE.compareTo(consumed2));
+        assertEquals(0, reserveMapper.selectActiveList(SALE, 101L, WAREHOUSE_ID).size());
+        assertEquals(0, BigDecimal.ZERO.compareTo(reserveService.getReservedCount(PRODUCT_ID, WAREHOUSE_ID, SALE)));
+
+        // 没有有效占用 → 返回 0 不报错
+        assertEquals(0, BigDecimal.ZERO.compareTo(
+                reserveService.consumeUpTo(SALE, 999L, WAREHOUSE_ID, BigDecimal.ONE)));
+        // 参数校验沿用 consume
+        assertServiceException(() -> reserveService.consumeUpTo(SALE, 101L, WAREHOUSE_ID, BigDecimal.ZERO),
+                STOCK_RESERVE_COUNT_INVALID);
+        assertServiceException(() -> reserveService.consumeUpTo(9, 101L, WAREHOUSE_ID, BigDecimal.ONE),
+                STOCK_RESERVE_BIZ_TYPE_INVALID);
+        assertServiceException(() -> reserveService.consumeUpTo(SALE, null, WAREHOUSE_ID, BigDecimal.ONE),
+                STOCK_RESERVE_PARAM_REQUIRED);
+    }
+
+    @Test
     public void testReserve_accumulateUpdatesBizNoAndReleaseReserveAgain() {
         mockStock("10");
         // 首次 bizNo 为空，累加时补充 bizNo 应同步更新
