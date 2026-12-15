@@ -1,2 +1,9 @@
 DELETE FROM "erp_ext_product";
+DELETE FROM "erp_ext_biz_param";
+DELETE FROM "erp_ext_work_center";
+DELETE FROM "erp_ext_bom";
+DELETE FROM "erp_ext_bom_line";
+DELETE FROM "erp_ext_routing";
+DELETE FROM "erp_ext_routing_step";
 DELETE FROM "erp_ext_stock_reserve";
+DELETE FROM "erp_ext_stock_lock";

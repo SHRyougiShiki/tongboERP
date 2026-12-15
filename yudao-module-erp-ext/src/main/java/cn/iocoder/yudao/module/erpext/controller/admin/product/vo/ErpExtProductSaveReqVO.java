@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.erpext.controller.admin.product.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -45,6 +46,7 @@ public class ErpExtProductSaveReqVO {
     private Boolean inspectionRequired;
 
     @Schema(description = "备注", example = "重点物料")
+    @Size(max = 500, message = "备注长度不能超过 500")
     private String remark;
 
 }

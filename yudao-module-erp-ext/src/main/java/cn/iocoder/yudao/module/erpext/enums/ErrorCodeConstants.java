@@ -11,15 +11,89 @@ public interface ErrorCodeConstants {
 
     // ========== 物料扩展 1-070-001-000 ==========
     ErrorCode PRODUCT_EXT_PRODUCT_REQUIRED = new ErrorCode(1_070_001_000, "物料编号不能为空");
+    ErrorCode PRODUCT_EXT_PRODUCT_NOT_EXISTS = new ErrorCode(1_070_001_001, "物料不存在");
     ErrorCode PRODUCT_EXT_MATERIAL_TYPE_INVALID = new ErrorCode(1_070_001_002, "物料属性不合法");
     ErrorCode PRODUCT_EXT_TAX_RATE_INVALID = new ErrorCode(1_070_001_003, "税率必须在 0-100 之间");
     ErrorCode PRODUCT_EXT_STOCK_INVALID = new ErrorCode(1_070_001_004, "安全库存/最高库存/最低采购量不能为负数");
-    ErrorCode PRODUCT_EXT_LEAD_TIME_INVALID = new ErrorCode(1_070_001_005, "采购提前期不能为负数");
+    ErrorCode PRODUCT_EXT_LEAD_TIME_INVALID = new ErrorCode(1_070_001_005, "采购提前期/效期天数不能为负数");
+    ErrorCode PRODUCT_EXT_STOCK_RANGE_INVALID = new ErrorCode(1_070_001_006, "安全库存不能大于最高库存");
+    ErrorCode PRODUCT_EXT_REMARK_TOO_LONG = new ErrorCode(1_070_001_007, "备注长度不能超过 500 个字符");
+    ErrorCode PRODUCT_EXT_NUMBER_OUT_OF_RANGE = new ErrorCode(1_070_001_008, "数值超出允许范围（安全库存/最高库存/最低采购量最多 18 位整数、6 位小数；税率最多 3 位整数、2 位小数）");
 
     // ========== 库存占用/预留 1-070-002-000 ==========
     ErrorCode STOCK_RESERVE_COUNT_INVALID = new ErrorCode(1_070_002_000, "占用数量必须大于 0");
     ErrorCode STOCK_RESERVE_BIZ_TYPE_INVALID = new ErrorCode(1_070_002_001, "占用业务类型不合法");
     ErrorCode STOCK_RESERVE_NOT_ENOUGH = new ErrorCode(1_070_002_002, "有效占用量不足");
     ErrorCode STOCK_RESERVE_PARAM_REQUIRED = new ErrorCode(1_070_002_003, "物料、仓库、单据编号不能为空");
+    ErrorCode STOCK_RESERVE_BIZ_NO_TOO_LONG = new ErrorCode(1_070_002_004, "单据编号长度不能超过 64 个字符");
+
+    // ========== 业务参数 1-070-003-000 ==========
+    ErrorCode BIZ_PARAM_KEY_INVALID = new ErrorCode(1_070_003_000, "业务参数[{}]不存在");
+    ErrorCode BIZ_PARAM_VALUE_REQUIRED = new ErrorCode(1_070_003_001, "参数值不能为空");
+    ErrorCode BIZ_PARAM_VALUE_INVALID = new ErrorCode(1_070_003_002, "业务参数[{}]的值[{}]不合法：{}");
+    ErrorCode BIZ_PARAM_KEY_REQUIRED = new ErrorCode(1_070_003_003, "参数键不能为空");
+
+    // ========== BOM 1-070-004-000 ==========
+    ErrorCode BOM_PRODUCT_REQUIRED = new ErrorCode(1_070_004_000, "BOM 产品不能为空");
+    ErrorCode BOM_PRODUCT_NOT_EXISTS = new ErrorCode(1_070_004_001, "BOM 产品不存在");
+    ErrorCode BOM_VERSION_REQUIRED = new ErrorCode(1_070_004_002, "BOM 版本号不能为空");
+    ErrorCode BOM_VERSION_DUPLICATE = new ErrorCode(1_070_004_003, "同一产品已存在相同版本号的 BOM");
+    ErrorCode BOM_EFFECTIVE_DATE_REQUIRED = new ErrorCode(1_070_004_004, "生效日期不能为空");
+    ErrorCode BOM_EXPIRE_DATE_INVALID = new ErrorCode(1_070_004_005, "失效日期必须晚于生效日期");
+    ErrorCode BOM_LINE_EMPTY = new ErrorCode(1_070_004_006, "BOM 明细不能为空");
+    ErrorCode BOM_COMPONENT_REQUIRED = new ErrorCode(1_070_004_007, "子件物料不能为空");
+    ErrorCode BOM_COMPONENT_SELF = new ErrorCode(1_070_004_008, "子件不能与父件相同");
+    ErrorCode BOM_COMPONENT_DUPLICATE = new ErrorCode(1_070_004_009, "同一 BOM 中子件[{}]重复");
+    ErrorCode BOM_QUANTITY_INVALID = new ErrorCode(1_070_004_010, "子件单位用量必须大于 0");
+    ErrorCode BOM_LOSS_RATE_INVALID = new ErrorCode(1_070_004_011, "损耗率必须在 0-100 之间");
+    ErrorCode BOM_SUPPLY_TYPE_INVALID = new ErrorCode(1_070_004_012, "供应类型不合法");
+    ErrorCode BOM_PROCESS_NO_INVALID = new ErrorCode(1_070_004_013, "工序号必须大于 0");
+    ErrorCode BOM_NOT_EXISTS = new ErrorCode(1_070_004_014, "BOM 不存在");
+    ErrorCode BOM_STATUS_INVALID = new ErrorCode(1_070_004_015, "BOM 当前状态不允许该操作");
+    ErrorCode BOM_CYCLE = new ErrorCode(1_070_004_016, "BOM 存在循环引用：{}");
+    ErrorCode BOM_COMPONENT_NOT_EXISTS = new ErrorCode(1_070_004_017, "子件物料[{}]不存在");
+    ErrorCode BOM_APPROVAL_REQUIRED = new ErrorCode(1_070_004_018, "BOM 生效需审批，请通过审批流提交");
+    ErrorCode BOM_NOT_ACTIVE = new ErrorCode(1_070_004_019, "BOM 未生效或不在有效期内");
+    ErrorCode BOM_EXPAND_DEPTH_EXCEEDED = new ErrorCode(1_070_004_020, "BOM 展开层级超过最大限制({})");
+    ErrorCode BOM_EXPAND_QUANTITY_INVALID = new ErrorCode(1_070_004_021, "展开数量必须大于 0");
+    ErrorCode BOM_EXPAND_TOO_LARGE = new ErrorCode(1_070_004_022, "BOM 展开节点数超过限制({})");
+    ErrorCode BOM_VERSION_TOO_LONG = new ErrorCode(1_070_004_023, "BOM 版本号长度不能超过 32 个字符");
+    ErrorCode BOM_REMARK_TOO_LONG = new ErrorCode(1_070_004_024, "BOM 备注长度不能超过 500 个字符");
+    ErrorCode BOM_QUANTITY_OUT_OF_RANGE = new ErrorCode(1_070_004_025, "单位用量超出范围（最多 18 位整数、6 位小数）");
+
+    // ========== 工艺路线 1-070-005-000 ==========
+    ErrorCode ROUTING_PRODUCT_REQUIRED = new ErrorCode(1_070_005_000, "工艺路线产品不能为空");
+    ErrorCode ROUTING_PRODUCT_NOT_EXISTS = new ErrorCode(1_070_005_001, "工艺路线产品不存在");
+    ErrorCode ROUTING_VERSION_REQUIRED = new ErrorCode(1_070_005_002, "工艺路线版本号不能为空");
+    ErrorCode ROUTING_VERSION_DUPLICATE = new ErrorCode(1_070_005_003, "同一产品已存在相同版本号的工艺路线");
+    ErrorCode ROUTING_EFFECTIVE_DATE_REQUIRED = new ErrorCode(1_070_005_004, "生效日期不能为空");
+    ErrorCode ROUTING_EXPIRE_DATE_INVALID = new ErrorCode(1_070_005_005, "失效日期必须晚于生效日期");
+    ErrorCode ROUTING_STEP_EMPTY = new ErrorCode(1_070_005_006, "工艺路线工序不能为空");
+    ErrorCode ROUTING_STEP_NO_INVALID = new ErrorCode(1_070_005_007, "工序号必须大于 0");
+    ErrorCode ROUTING_STEP_NO_DUPLICATE = new ErrorCode(1_070_005_008, "工序号[{}]重复");
+    ErrorCode ROUTING_STEP_NAME_REQUIRED = new ErrorCode(1_070_005_009, "工序名称不能为空");
+    ErrorCode ROUTING_WORK_CENTER_REQUIRED = new ErrorCode(1_070_005_010, "工作中心不能为空");
+    ErrorCode ROUTING_WORK_CENTER_NOT_EXISTS = new ErrorCode(1_070_005_011, "工作中心[{}]不存在或已停用");
+    ErrorCode ROUTING_STANDARD_HOURS_INVALID = new ErrorCode(1_070_005_012, "标准工时不能为负数");
+    ErrorCode ROUTING_NOT_EXISTS = new ErrorCode(1_070_005_013, "工艺路线不存在");
+    ErrorCode ROUTING_STATUS_INVALID = new ErrorCode(1_070_005_014, "工艺路线当前状态不允许该操作");
+    ErrorCode ROUTING_VERSION_TOO_LONG = new ErrorCode(1_070_005_015, "工艺路线版本号长度不能超过 32 个字符");
+    ErrorCode ROUTING_STEP_NAME_TOO_LONG = new ErrorCode(1_070_005_016, "工序名称长度不能超过 100 个字符");
+    ErrorCode ROUTING_REMARK_TOO_LONG = new ErrorCode(1_070_005_017, "工艺路线备注长度不能超过 500 个字符");
+
+    // ========== 工作中心 1-070-006-000 ==========
+    ErrorCode WORK_CENTER_CODE_REQUIRED = new ErrorCode(1_070_006_000, "工作中心编码不能为空");
+    ErrorCode WORK_CENTER_CODE_DUPLICATE = new ErrorCode(1_070_006_001, "工作中心编码[{}]已存在");
+    ErrorCode WORK_CENTER_NAME_REQUIRED = new ErrorCode(1_070_006_002, "工作中心名称不能为空");
+    ErrorCode WORK_CENTER_NOT_EXISTS = new ErrorCode(1_070_006_003, "工作中心不存在");
+    ErrorCode WORK_CENTER_IN_USE = new ErrorCode(1_070_006_004, "工作中心已被工艺路线引用，不能删除");
+    ErrorCode WORK_CENTER_STATUS_INVALID = new ErrorCode(1_070_006_005, "工作中心状态不合法");
+    ErrorCode WORK_CENTER_CODE_TOO_LONG = new ErrorCode(1_070_006_006, "工作中心编码长度不能超过 64 个字符");
+    ErrorCode WORK_CENTER_NAME_TOO_LONG = new ErrorCode(1_070_006_007, "工作中心名称长度不能超过 100 个字符");
+    ErrorCode WORK_CENTER_REMARK_TOO_LONG = new ErrorCode(1_070_006_008, "工作中心备注长度不能超过 500 个字符");
+
+    // ========== Excel 导入 1-070-007-000 ==========
+    ErrorCode IMPORT_DATA_EMPTY = new ErrorCode(1_070_007_000, "导入数据不能为空");
+    ErrorCode IMPORT_ROW_LIMIT_EXCEEDED = new ErrorCode(1_070_007_001, "单次导入行数不能超过 {} 行");
 
 }

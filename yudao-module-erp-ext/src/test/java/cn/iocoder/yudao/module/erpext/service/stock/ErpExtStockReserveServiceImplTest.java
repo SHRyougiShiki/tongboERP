@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.STOCK_RESERVE_BIZ_NO_TOO_LONG;
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.STOCK_RESERVE_BIZ_TYPE_INVALID;
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.STOCK_RESERVE_COUNT_INVALID;
 import static cn.iocoder.yudao.module.erpext.enums.ErrorCodeConstants.STOCK_RESERVE_NOT_ENOUGH;
@@ -115,6 +116,9 @@ public class ErpExtStockReserveServiceImplTest extends BaseDbUnitTest {
         // 必填参数缺失
         assertServiceException(() -> reserveService.reserve(null, WAREHOUSE_ID, SALE, 1L, 2L, null, BigDecimal.ONE),
                 STOCK_RESERVE_PARAM_REQUIRED);
+        // 单据编号超长（biz_no varchar(64)）
+        assertServiceException(() -> reserveService.reserve(PRODUCT_ID, WAREHOUSE_ID, SALE, 1L, 2L,
+                "N".repeat(65), BigDecimal.ONE), STOCK_RESERVE_BIZ_NO_TOO_LONG);
     }
 
     // ========== release ==========
@@ -182,6 +186,25 @@ public class ErpExtStockReserveServiceImplTest extends BaseDbUnitTest {
                 STOCK_RESERVE_NOT_ENOUGH);
     }
 
+    @Test
+    public void testReserve_accumulateUpdatesBizNoAndReleaseReserveAgain() {
+        mockStock("10");
+        // 首次 bizNo 为空，累加时补充 bizNo 应同步更新
+        reserveService.reserve(PRODUCT_ID, WAREHOUSE_ID, SALE, 100L, 101L, null, new BigDecimal("2"));
+        reserveService.reserve(PRODUCT_ID, WAREHOUSE_ID, SALE, 100L, 101L, "SO100", new BigDecimal("3"));
+        ErpExtStockReserveDO active = reserveMapper.selectActiveList(SALE, 101L, WAREHOUSE_ID).get(0);
+        assertEquals("SO100", active.getBizNo());
+        assertEquals(0, new BigDecimal("5").compareTo(active.getCount()));
+
+        // 释放后同一单据行再次占用：生成新的有效记录（旧记录保持已释放）
+        reserveService.release(SALE, 100L);
+        reserveService.reserve(PRODUCT_ID, WAREHOUSE_ID, SALE, 100L, 101L, "SO100", new BigDecimal("1"));
+        List<ErpExtStockReserveDO> actives = reserveMapper.selectActiveList(SALE, 101L, WAREHOUSE_ID);
+        assertEquals(1, actives.size());
+        assertEquals(0, BigDecimal.ONE.compareTo(actives.get(0).getCount()));
+        assertEquals(0, new BigDecimal("1").compareTo(reserveService.getReservedCount(PRODUCT_ID, WAREHOUSE_ID, SALE)));
+    }
+
     // ========== getReservedCount / getAvailability ==========
 
     @Test
@@ -200,9 +223,66 @@ public class ErpExtStockReserveServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, BigDecimal.ZERO.compareTo(available.getOtherReservedCount()));
         // 可用量 = 10 - 4 - 2 = 4
         assertEquals(0, new BigDecimal("4").compareTo(available.getAvailableCount()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(available.getShortageCount()));
         // 按类型汇总
         assertEquals(0, new BigDecimal("4").compareTo(reserveService.getReservedCount(PRODUCT_ID, WAREHOUSE_ID, SALE)));
         assertEquals(0, new BigDecimal("6").compareTo(reserveService.getReservedCount(PRODUCT_ID, WAREHOUSE_ID, null)));
+    }
+
+    @Test
+    public void testAvailability_noStockRecord() {
+        // 没有 erp_stock 记录：现存量按 0，可用量 0，超占 0
+        when(erpStockService.getStock(PRODUCT_ID, WAREHOUSE_ID)).thenReturn(null);
+
+        ErpExtStockAvailableRespVO available = reserveService.getAvailability(PRODUCT_ID, WAREHOUSE_ID);
+
+        assertEquals(0, BigDecimal.ZERO.compareTo(available.getStockCount()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(available.getAvailableCount()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(available.getShortageCount()));
+    }
+
+    @Test
+    public void testAvailability_shortageClampedToZero() {
+        // 先按现存量 5 占用 5
+        mockStock("5");
+        reserveService.reserve(PRODUCT_ID, WAREHOUSE_ID, SALE, 100L, 101L, "SO100", new BigDecimal("5"));
+        // 之后现存量降为 3（如盘亏调整）→ 有效占用 5 > 现存量 3
+        mockStock("3");
+
+        ErpExtStockAvailableRespVO available = reserveService.getAvailability(PRODUCT_ID, WAREHOUSE_ID);
+
+        // FR-INV-01：可用量不得为负 → 截断为 0；用 shortageCount 暴露超占 2
+        assertEquals(0, new BigDecimal("3").compareTo(available.getStockCount()));
+        assertEquals(0, new BigDecimal("5").compareTo(available.getSaleOccupiedCount()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(available.getAvailableCount()));
+        assertEquals(0, new BigDecimal("2").compareTo(available.getShortageCount()));
+        // 超占时不再允许新的占用
+        assertEquals(0, BigDecimal.ZERO.compareTo(reserveService.reserve(PRODUCT_ID, WAREHOUSE_ID, SALE, 100L, 102L, "SO100", BigDecimal.ONE)));
+    }
+
+    @Test
+    public void testAvailability_invalidParams() {
+        assertServiceException(() -> reserveService.getAvailability(null, WAREHOUSE_ID), STOCK_RESERVE_PARAM_REQUIRED);
+        assertServiceException(() -> reserveService.getAvailability(PRODUCT_ID, null), STOCK_RESERVE_PARAM_REQUIRED);
+    }
+
+    @Test
+    public void testConsume_invalidParams() {
+        // 数量必须 > 0
+        assertServiceException(() -> reserveService.consume(SALE, 101L, WAREHOUSE_ID, BigDecimal.ZERO),
+                STOCK_RESERVE_COUNT_INVALID);
+        // 业务类型非法
+        assertServiceException(() -> reserveService.consume(9, 101L, WAREHOUSE_ID, BigDecimal.ONE),
+                STOCK_RESERVE_BIZ_TYPE_INVALID);
+        // 必填参数缺失
+        assertServiceException(() -> reserveService.consume(SALE, null, WAREHOUSE_ID, BigDecimal.ONE),
+                STOCK_RESERVE_PARAM_REQUIRED);
+    }
+
+    @Test
+    public void testRelease_invalidParams() {
+        assertServiceException(() -> reserveService.release(9, 100L), STOCK_RESERVE_BIZ_TYPE_INVALID);
+        assertServiceException(() -> reserveService.release(SALE, null), STOCK_RESERVE_PARAM_REQUIRED);
     }
 
     private void mockStock(String count) {

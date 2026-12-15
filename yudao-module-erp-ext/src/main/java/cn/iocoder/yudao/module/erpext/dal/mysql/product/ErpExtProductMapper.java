@@ -14,4 +14,9 @@ public interface ErpExtProductMapper extends BaseMapperX<ErpExtProductDO> {
         return selectOne(ErpExtProductDO::getProductId, productId);
     }
 
+    /** 锁定读（当前读）：用于并发首次插入冲突后的兜底重查，RR 下普通快照读看不到其他事务刚提交的行 */
+    default ErpExtProductDO selectByProductIdForUpdate(Long productId) {
+        return selectOneForUpdate(ErpExtProductDO::getProductId, productId);
+    }
+
 }

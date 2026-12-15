@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.erpext.controller.admin.stock.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -31,6 +32,7 @@ public class ErpExtStockReserveSaveReqVO {
     private Long bizItemId;
 
     @Schema(description = "来源单号", example = "SO202612150001")
+    @Size(max = 64, message = "单据编号长度不能超过 64")
     private String bizNo;
 
     @Schema(description = "请求占用数量（实际占用不超过当前可用量）", requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
